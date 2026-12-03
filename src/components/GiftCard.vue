@@ -1,0 +1,58 @@
+<script setup>
+import { ref, computed, watch } from 'vue'
+
+const props = defineProps({
+  gift: { type: Object, required: true },
+  canEdit: { type: Boolean, default: false },
+  photoUrl: { type: String, default: '' },
+  busy: { type: Boolean, default: false },
+})
+const emit = defineEmits(['edit', 'delete'])
+
+const confirming = ref(false)
+const imgFailed = ref(false)
+watch(() => [props.photoUrl, props.gift.image_url], () => { imgFailed.value = false })
+
+const host = computed(() => {
+  try { return new URL(props.gift.url).hostname.replace(/^www\./, '') } catch { return '' }
+})
+const safeUrl = computed(() => (/^https?:\/\//i.test(props.gift.url || '') ? props.gift.url : ''))
+const safeImg = computed(() => {
+  if (imgFailed.value) return ''
+  if (props.photoUrl) return props.photoUrl
+  return /^https:\/\//i.test(props.gift.image_url || '') ? props.gift.image_url : ''
+})
+</script>
+
+<template>
+  <article class="gift">
+    <div class="gift-main">
+      <img v-if="safeImg" class="gift-img" :src="safeImg" alt="" loading="lazy" referrerpolicy="no-referrer" @error="imgFailed = true" />
+      <span v-else class="gift-img placeholder" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="34" height="34"><rect x="8" y="20" width="32" height="22" rx="3" fill="currentColor" opacity=".25"/><rect x="6" y="14" width="36" height="9" rx="2" fill="currentColor" opacity=".45"/><rect x="21" y="14" width="6" height="28" fill="currentColor"/><path d="M24 14c-4-7-12-7-12-2 0 3 6 2 12 2zm0 0c4-7 12-7 12-2 0 3-6 2-12 2z" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+      </span>
+      <div class="gift-text">
+        <h3 class="gift-title">{{ gift.title }}</h3>
+        <p v-if="gift.note" class="gift-note">{{ gift.note }}</p>
+        <a v-if="safeUrl" class="gift-link" :href="safeUrl" target="_blank" rel="noopener noreferrer">
+          Ver producto<span v-if="host"> en {{ host }}</span>
+        </a>
+      </div>
+    </div>
+
+    <div v-if="canEdit && !confirming" class="gift-actions">
+      <button class="btn small" type="button" :disabled="busy" @click="emit('edit', gift)">Editar</button>
+      <button class="btn small" type="button" :disabled="busy" @click="confirming = true">Eliminar</button>
+    </div>
+
+    <div v-if="canEdit && confirming" class="confirm" role="alertdialog" :aria-label="`Eliminar ${gift.title}`">
+      <p>¿Eliminar este regalo?</p>
+      <div class="gift-actions">
+        <button class="btn small danger" type="button" :disabled="busy" @click="emit('delete', gift); confirming = false">
+          Sí, eliminar
+        </button>
+        <button class="btn small" type="button" :disabled="busy" @click="confirming = false">Cancelar</button>
+      </div>
+    </div>
+  </article>
+</template>

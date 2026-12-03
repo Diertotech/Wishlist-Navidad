@@ -1,0 +1,11 @@
+# Configuración mínima para la CLI de Supabase (supabase link / db push / functions deploy).
+# El project_id lo completa `supabase link`.
+project_id = "family-wishlist"
+
+[auth]
+enable_anonymous_sign_ins = true
+
+[functions.join-family]
+# El JWT se verifica en la propia función con auth.getUser(), lo que también
+# funciona con las nuevas claves publicables de Supabase.
+verify_jwt = false
