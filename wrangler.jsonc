@@ -1,0 +1,9 @@
+{
+  // Cloudflare Workers con archivos estáticos: publica la carpeta dist que genera `npm run build`.
+  "name": "wishlist-navidad",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

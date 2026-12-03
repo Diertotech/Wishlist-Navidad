@@ -1,0 +1,174 @@
+<script setup>
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { normalizeUrl, fetchPreview } from '../lib/linkPreview.js'
+import { LINK_PREVIEW } from '../config/family.js'
+import { prepareImage } from '../lib/photo.js'
+
+const props = defineProps({
+  gift: { type: Object, default: null }, // null = nuevo regalo
+  photoUrl: { type: String, default: '' }, // foto propia ya guardada (URL firmada)
+})
+const emit = defineEmits(['save', 'cancel'])
+
+const title = ref(props.gift?.title ?? '')
+const url = ref(props.gift?.url ?? '')
+const note = ref(props.gift?.note ?? '')
+const image = ref(props.gift?.image_url ?? '')
+const previewState = ref(props.gift?.image_url ? 'found' : '') // '' | loading | found | none
+const error = ref('')
+const saving = ref(false)
+const titleInput = ref(null)
+const fileInput = ref(null)
+
+// Foto propia: tiene prioridad sobre la foto del enlace
+const photoBlob = ref(null)
+const photoPreview = ref(props.photoUrl || '')
+const clearPhoto = ref(false)
+const photoBusy = ref(false)
+
+function pickPhoto() { fileInput.value?.click() }
+
+async function onPhoto(e) {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (!file) return
+  photoBusy.value = true
+  error.value = ''
+  try {
+    const blob = await prepareImage(file)
+    if (photoBlob.value && photoPreview.value.startsWith('blob:')) URL.revokeObjectURL(photoPreview.value)
+    photoBlob.value = blob
+    photoPreview.value = URL.createObjectURL(blob)
+    clearPhoto.value = false
+  } catch (err) {
+    error.value = err.message
+  } finally {
+    photoBusy.value = false
+  }
+}
+
+function removeOwnPhoto() {
+  if (photoPreview.value.startsWith('blob:')) URL.revokeObjectURL(photoPreview.value)
+  photoBlob.value = null
+  photoPreview.value = ''
+  clearPhoto.value = true
+}
+
+let previewFor = props.gift?.url ?? ''
+let timer = null
+let controller = null
+
+function onUrlInput() {
+  clearTimeout(timer)
+  const clean = normalizeUrl(url.value)
+  if (!clean) {
+    if (!url.value.trim()) { image.value = ''; previewState.value = ''; previewFor = '' }
+    return
+  }
+  if (clean === previewFor) return
+  image.value = ''
+  previewState.value = LINK_PREVIEW ? 'loading' : ''
+  if (LINK_PREVIEW) timer = setTimeout(() => runPreview(clean), 600)
+}
+
+async function runPreview(clean) {
+  controller?.abort()
+  controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 8000)
+  previewFor = clean
+  try {
+    const p = await fetchPreview(clean, controller.signal)
+    if (previewFor !== clean) return
+    image.value = p.image
+    previewState.value = p.image ? 'found' : 'none'
+    if (p.title && !title.value.trim()) title.value = p.title
+  } catch {
+    if (previewFor === clean) previewState.value = 'none'
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+function submit() {
+  if (saving.value || photoBusy.value) return
+  error.value = ''
+  const t = title.value.trim()
+  if (!t) {
+    error.value = 'Escribe qué regalo quieres.'
+    titleInput.value?.focus()
+    return
+  }
+  let cleanUrl = ''
+  if (url.value.trim()) {
+    cleanUrl = normalizeUrl(url.value)
+    if (!cleanUrl) { error.value = 'El enlace no parece válido. Puedes dejarlo vacío.'; return }
+  }
+  saving.value = true
+  emit('save', {
+    title: t.slice(0, 120),
+    url: cleanUrl || null,
+    image_url: cleanUrl && image.value ? image.value : null,
+    note: note.value.trim().slice(0, 300) || null,
+  }, {
+    done: () => { saving.value = false },
+    fail: (msg) => { saving.value = false; error.value = msg },
+  }, {
+    photoBlob: photoBlob.value,
+    clearPhoto: clearPhoto.value && !photoBlob.value,
+  })
+}
+
+watch([title, url], () => { if (error.value) error.value = '' })
+
+onMounted(() => titleInput.value?.focus())
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  controller?.abort()
+  if (photoPreview.value.startsWith('blob:') && saving.value === false) URL.revokeObjectURL(photoPreview.value)
+})
+</script>
+
+<template>
+  <form class="panel gift-form" novalidate @submit.prevent="submit">
+    <h2>{{ gift ? 'Editar regalo' : 'Agregar regalo' }}</h2>
+
+    <label for="gift-title">¿Qué regalo quieres? <span class="req">(obligatorio)</span></label>
+    <input id="gift-title" ref="titleInput" v-model="title" type="text" maxlength="120" required enterkeyhint="next" placeholder="Ej: Pantuflas talla 38" />
+
+    <label for="gift-url">Enlace del producto <span class="opt">(opcional)</span></label>
+    <input id="gift-url" v-model="url" type="url" inputmode="url" maxlength="1000" autocomplete="off" autocapitalize="off" placeholder="Pega aquí el link" @input="onUrlInput" />
+
+    <div v-if="previewState" class="preview" aria-live="polite">
+      <img v-if="image" :src="image" alt="" referrerpolicy="no-referrer" @error="image = ''; previewState = 'none'" />
+      <span>
+        {{ previewState === 'loading' ? 'Buscando la foto del producto…'
+          : previewState === 'found' ? 'Foto encontrada'
+          : 'No encontré foto en el enlace. Puedes agregar una tuya aquí abajo.' }}
+      </span>
+    </div>
+
+    <p class="field-label">Foto <span class="opt">(opcional)</span></p>
+    <div class="photo-pick">
+      <img v-if="photoPreview" :src="photoPreview" alt="Foto del regalo" />
+      <div class="photo-buttons">
+        <button class="btn small" type="button" :disabled="photoBusy" @click="pickPhoto">
+          {{ photoBusy ? 'Preparando…' : photoPreview ? 'Cambiar foto' : 'Agregar foto' }}
+        </button>
+        <button v-if="photoPreview" class="btn small" type="button" :disabled="photoBusy" @click="removeOwnPhoto">Quitar foto</button>
+      </div>
+      <input ref="fileInput" class="visually-hidden" type="file" accept="image/*" tabindex="-1" aria-hidden="true" @change="onPhoto" />
+    </div>
+
+    <label for="gift-note">Nota <span class="opt">(opcional)</span></label>
+    <textarea id="gift-note" v-model="note" maxlength="300" rows="3" placeholder="Ej: color negro, la talla grande"></textarea>
+
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+    <div class="stack">
+      <button class="btn primary wide" type="submit" :disabled="saving || photoBusy">
+        {{ saving ? 'Guardando…' : 'Guardar regalo' }}
+      </button>
+      <button class="btn wide" type="button" :disabled="saving" @click="emit('cancel')">Cancelar</button>
+    </div>
+  </form>
+</template>
