@@ -100,7 +100,7 @@ async function confirmMember() {
           :size="96"
         />
         <h2 id="confirm-who">¿Eres {{ chosenMember.display_name }}?</h2>
-        <p class="muted">Este teléfono quedará como el de {{ chosenMember.display_name }}. Después no se puede cambiar desde aquí.</p>
+        <p class="muted">Este teléfono quedará como el de {{ chosenMember.display_name }}. Si te equivocas, puedes cerrar sesión y elegir de nuevo.</p>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <div class="stack">
           <button class="btn primary wide" type="button" :disabled="busy" @click="confirmMember">

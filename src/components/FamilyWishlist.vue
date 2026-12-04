@@ -7,11 +7,20 @@ import GiftCard from './GiftCard.vue'
 import GiftForm from './GiftForm.vue'
 import { APP_NAME, CHRISTMAS_COUNTDOWN } from '../config/family.js'
 
-const { memberId, familyId } = useAuth()
+const { memberId, familyId, leave } = useAuth()
 const {
   members, gifts, avatarUrls, photoUrls, loaded, loadError,
-  load, subscribe, unsubscribe, addGift, updateGift, deleteGift, uploadPhoto, removePhoto,
+  load, subscribe, unsubscribe, reset, addGift, updateGift, deleteGift, uploadPhoto, removePhoto,
 } = useWishlist()
+
+const confirmLogout = ref(false)
+const leaving = ref(false)
+async function onLeave() {
+  leaving.value = true
+  history.replaceState({}, '')
+  reset()
+  await leave()
+}
 
 const selectedId = ref(null)
 const formOpen = ref(false)
@@ -152,8 +161,22 @@ onBeforeUnmount(() => {
           <h1 class="title">{{ APP_NAME }}</h1>
           <p v-if="christmasLine" class="season">{{ christmasLine }}</p>
         </div>
-        <p v-if="me" class="who-am-i">Eres <strong>{{ me.display_name }}</strong></p>
+        <div v-if="me" class="who-am-i">
+          <span>Eres <strong>{{ me.display_name }}</strong></span>
+          <button class="btn small" type="button" :disabled="leaving" @click="confirmLogout = true">Cerrar sesión</button>
+        </div>
       </header>
+
+      <div v-if="confirmLogout" class="confirm logout" role="alertdialog" aria-labelledby="logout-q">
+        <p id="logout-q">¿Cerrar sesión en este teléfono?</p>
+        <p class="muted">Para volver a entrar tendrás que escribir el código familiar y elegir quién eres. Los regalos no se borran.</p>
+        <div class="gift-actions">
+          <button class="btn small danger" type="button" :disabled="leaving" @click="onLeave">
+            {{ leaving ? 'Cerrando…' : 'Sí, cerrar sesión' }}
+          </button>
+          <button class="btn small" type="button" :disabled="leaving" @click="confirmLogout = false">Cancelar</button>
+        </div>
+      </div>
 
       <p v-if="!loaded && !loadError" class="center-msg" role="status">Cargando listas…</p>
 

@@ -164,10 +164,20 @@ async function deleteGift(gift) {
   removePhoto(gift.photo_path)
 }
 
+function reset() {
+  unsubscribe()
+  members.value = []
+  gifts.value = []
+  avatarUrls.value = {}
+  photoUrls.value = {}
+  loaded.value = false
+  loadError.value = ''
+}
+
 export function useWishlist() {
   return {
     members, gifts, avatarUrls, photoUrls, loaded, loadError,
-    load, subscribe, unsubscribe,
+    load, subscribe, unsubscribe, reset,
     addGift, updateGift, deleteGift, uploadPhoto, removePhoto,
   }
 }

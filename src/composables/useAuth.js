@@ -89,6 +89,18 @@ async function claimMember(id) {
   await refreshAccess()
 }
 
+// Cerrar sesión: este teléfono deja de estar autorizado y olvida a quién estaba vinculado.
+// Al volver a entrar se pide el código familiar y se elige de nuevo "¿Quién eres?".
+async function leave() {
+  try { await supabase.rpc('leave_family') } catch { /* sin conexión: igual se cierra localmente */ }
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+  userId = null
+  memberId.value = null
+  familyId.value = null
+  status.value = 'loading'
+  await init()
+}
+
 export function useAuth() {
   return {
     status: readonly(status),
@@ -97,5 +109,6 @@ export function useAuth() {
     init,
     join,
     claimMember,
+    leave,
   }
 }
