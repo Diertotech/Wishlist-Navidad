@@ -162,7 +162,7 @@ onBeforeUnmount(() => {
           <p v-if="christmasLine" class="season">{{ christmasLine }}</p>
         </div>
         <div v-if="me" class="who-am-i">
-          <span>Eres <strong>{{ me.display_name }}</strong></span>
+          <span>Bienvenido <strong>{{ me.display_name }}</strong></span>
           <button class="btn small" type="button" :disabled="leaving" @click="confirmLogout = true">Cerrar sesión</button>
         </div>
       </header>
