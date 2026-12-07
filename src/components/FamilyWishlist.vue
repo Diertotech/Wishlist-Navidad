@@ -12,7 +12,44 @@ const { memberId, familyId, leave } = useAuth()
 const {
   members, gifts, avatarUrls, photoUrls, loaded, loadError,
   load, subscribe, unsubscribe, reset, addGift, updateGift, deleteGift, uploadPhoto, removePhoto,
+  claims, claimsAvailable, claimGift, unclaimGift,
 } = useWishlist()
+
+// Reservas de regalos (solo en listas ajenas)
+const claimByGift = computed(() => {
+  const map = {}
+  for (const c of claims.value) map[c.gift_id] = c
+  return map
+})
+const nameOf = (id) => members.value.find((m) => m.id === id)?.display_name || ''
+const takenCountFor = (memberId) =>
+  gifts.value.filter((g) => g.member_id === memberId && claimByGift.value[g.id]).length
+
+async function onClaim(gift) {
+  busyId.value = gift.id
+  actionError.value = ''
+  try {
+    await claimGift(gift.id, memberId.value)
+    flash('Listo, este regalo es tuyo')
+  } catch (e) {
+    actionError.value = e.message
+  } finally {
+    busyId.value = null
+  }
+}
+
+async function onUnclaim(claim) {
+  busyId.value = claim.gift_id
+  actionError.value = ''
+  try {
+    await unclaimGift(claim.id)
+    flash('Regalo liberado')
+  } catch (e) {
+    actionError.value = e.message
+  } finally {
+    busyId.value = null
+  }
+}
 
 const confirmLogout = ref(false)
 const leaving = ref(false)
@@ -207,6 +244,9 @@ onBeforeUnmount(() => {
           <span class="member-count">
             {{ countFor(m.id) === 0 ? 'Sin regalos aún' : countFor(m.id) === 1 ? '1 regalo' : `${countFor(m.id)} regalos` }}
           </span>
+          <span v-if="m.id !== memberId && claimsAvailable && takenCountFor(m.id) > 0" class="member-taken">
+            {{ takenCountFor(m.id) === 1 ? '1 ya asignado' : `${takenCountFor(m.id)} ya asignados` }}
+          </span>
           <span v-if="m.id === memberId" class="tag-you">Tu lista</span>
         </button>
       </div>
@@ -239,7 +279,10 @@ onBeforeUnmount(() => {
         <button v-if="isMine" class="btn primary wide add" type="button" :disabled="!online" @click="openForm()">
           + Agregar regalo
         </button>
-        <p v-else class="muted note-other">Solo {{ selected.display_name }} puede cambiar esta lista.</p>
+        <p v-else class="muted note-other">
+          Solo {{ selected.display_name }} puede cambiar esta lista.
+          <template v-if="claimsAvailable"> Si te asignas un regalo, {{ selected.display_name }} no lo verá.</template>
+        </p>
 
         <p v-if="actionError" class="error" role="alert">{{ actionError }}</p>
 
@@ -254,6 +297,12 @@ onBeforeUnmount(() => {
             @edit="openForm"
             @delete="onDelete"
             @zoom="openViewer"
+            :can-claim="!isMine && claimsAvailable && online"
+            :claim="claimByGift[g.id] || null"
+            :claimed-by-me="claimByGift[g.id]?.claimer_member_id === memberId"
+            :claimer-name="nameOf(claimByGift[g.id]?.claimer_member_id)"
+            @claim="onClaim"
+            @unclaim="onUnclaim"
           />
         </div>
         <p v-else class="empty">

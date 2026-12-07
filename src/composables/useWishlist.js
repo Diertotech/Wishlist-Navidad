@@ -5,6 +5,8 @@ const members = ref([])
 const gifts = ref([])
 const avatarUrls = ref({})
 const photoUrls = ref({})
+const claims = ref([]) // reservas visibles para este teléfono (nunca incluye las de su propia lista)
+const claimsAvailable = ref(false)
 const loaded = ref(false)
 const loadError = ref('')
 let channel = null
@@ -77,6 +79,7 @@ async function doLoad() {
   }
   members.value = m.data
   gifts.value = g.data
+  loadClaims()
   loaded.value = true
   loadError.value = ''
   photoUrls.value = {} // las URLs firmadas caducan: se renuevan en cada carga completa
@@ -93,13 +96,34 @@ function load() {
   return loading
 }
 
+async function loadClaims() {
+  const { data, error } = await supabase.from('gift_claims').select('id, gift_id, claimer_member_id')
+  if (error) {
+    // Si la tabla aún no existe en Supabase, la función simplemente no se muestra
+    claimsAvailable.value = false
+    return
+  }
+  claims.value = data
+  claimsAvailable.value = true
+}
+
+function upsertClaim(row) {
+  claims.value = [...claims.value.filter((c) => c.id !== row.id && c.gift_id !== row.gift_id), row]
+}
+
 function subscribe() {
   if (channel) return
   channel = supabase
     .channel('gifts-changes')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'gifts' }, (payload) => {
-      if (payload.eventType === 'DELETE') removeLocal(payload.old.id)
-      else if (payload.new?.id) upsertLocal(payload.new)
+      if (payload.eventType === 'DELETE') {
+        removeLocal(payload.old.id)
+        claims.value = claims.value.filter((c) => c.gift_id !== payload.old.id)
+      } else if (payload.new?.id) upsertLocal(payload.new)
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'gift_claims' }, (payload) => {
+      if (payload.eventType === 'DELETE') claims.value = claims.value.filter((c) => c.id !== payload.old.id)
+      else if (payload.new?.id) upsertClaim(payload.new)
     })
     .subscribe((state) => {
       // Al (re)conectar, recargar para no perder cambios hechos mientras estaba desconectado
@@ -164,8 +188,32 @@ async function deleteGift(gift) {
   removePhoto(gift.photo_path)
 }
 
+async function claimGift(giftId, memberId) {
+  const { data, error } = await supabase
+    .from('gift_claims')
+    .insert({ gift_id: giftId, claimer_member_id: memberId })
+    .select('id, gift_id, claimer_member_id')
+    .single()
+  if (error) {
+    if (error.code === '23505') {
+      await loadClaims()
+      throw new Error('Alguien más acaba de asignarse este regalo.')
+    }
+    throw friendly(error)
+  }
+  upsertClaim(data)
+}
+
+async function unclaimGift(claimId) {
+  const { error } = await supabase.from('gift_claims').delete().eq('id', claimId)
+  if (error) throw friendly(error)
+  claims.value = claims.value.filter((c) => c.id !== claimId)
+}
+
 function reset() {
   unsubscribe()
+  claims.value = []
+  claimsAvailable.value = false
   members.value = []
   gifts.value = []
   avatarUrls.value = {}
@@ -176,7 +224,7 @@ function reset() {
 
 export function useWishlist() {
   return {
-    members, gifts, avatarUrls, photoUrls, loaded, loadError,
+    members, gifts, avatarUrls, photoUrls, loaded, loadError, claims, claimsAvailable, claimGift, unclaimGift,
     load, subscribe, unsubscribe, reset,
     addGift, updateGift, deleteGift, uploadPhoto, removePhoto,
   }

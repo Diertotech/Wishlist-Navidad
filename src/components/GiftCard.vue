@@ -6,8 +6,13 @@ const props = defineProps({
   canEdit: { type: Boolean, default: false },
   photoUrl: { type: String, default: '' },
   busy: { type: Boolean, default: false },
+  // Reservas: solo se muestran en listas ajenas (el dueño nunca las ve)
+  canClaim: { type: Boolean, default: false },
+  claim: { type: Object, default: null }, // { id, claimer_member_id }
+  claimedByMe: { type: Boolean, default: false },
+  claimerName: { type: String, default: '' },
 })
-const emit = defineEmits(['edit', 'delete', 'zoom'])
+const emit = defineEmits(['edit', 'delete', 'zoom', 'claim', 'unclaim'])
 
 const confirming = ref(false)
 const imgFailed = ref(false)
@@ -25,7 +30,7 @@ const safeImg = computed(() => {
 </script>
 
 <template>
-  <article class="gift">
+  <article class="gift" :class="{ taken: canClaim && claim && !claimedByMe, mine: canClaim && claimedByMe }">
     <div class="gift-main">
       <button
         v-if="safeImg"
@@ -49,6 +54,19 @@ const safeImg = computed(() => {
           Ver producto<span v-if="host"> en {{ host }}</span>
         </a>
       </div>
+    </div>
+
+    <div v-if="canClaim" class="claim-row">
+      <template v-if="!claim">
+        <button class="btn small claim-btn" type="button" :disabled="busy" @click="emit('claim', gift)">
+          Asignarme este regalo
+        </button>
+      </template>
+      <template v-else-if="claimedByMe">
+        <p class="claim-tag me">✓ Lo regalas tú</p>
+        <button class="btn small" type="button" :disabled="busy" @click="emit('unclaim', claim)">Ya no lo regalaré</button>
+      </template>
+      <p v-else class="claim-tag other">Ya lo regala {{ claimerName || 'otra persona' }}</p>
     </div>
 
     <div v-if="canEdit && !confirming" class="gift-actions">

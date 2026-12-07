@@ -170,3 +170,15 @@ input:focus, textarea:focus { border-color: var(--focus); outline: none; }
 
 /* Aviso de versión nueva */
 .update-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #e8f3ec; border: 2px solid #9cc9ad; border-radius: 14px; padding: 10px 14px; margin-bottom: 18px; font-weight: 700; }
+
+/* Reservas de regalos (solo visibles en listas ajenas) */
+.claim-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.claim-row .btn { flex: 1 1 180px; }
+.claim-btn { border-color: var(--green); color: var(--green); }
+.claim-tag { margin: 0; font-weight: 700; flex: 1 1 auto; }
+.claim-tag.me { color: var(--green); }
+.claim-tag.other { color: var(--muted); }
+.gift.taken { background: var(--surface); }
+.gift.taken .gift-title { color: var(--muted); }
+.gift.mine { border-color: var(--green); }
+.member-taken { font-size: 15px; font-weight: 700; color: var(--green); }
