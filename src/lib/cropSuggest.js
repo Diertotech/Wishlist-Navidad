@@ -134,3 +134,24 @@ export async function cropToBlob(img, box) {
   if (!blob) throw new Error('No se pudo recortar la foto.')
   return blob
 }
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img) }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('No se pudo leer la foto.')) }
+    img.src = url
+  })
+}
+
+// Recorta solo: si la imagen parece un pantallazo (la sugerencia es claramente
+// más chica que la imagen), devuelve el recorte; si es una foto normal, la deja entera.
+export async function autoCrop(file) {
+  const img = await loadImage(file)
+  const box = suggestCrop(img)
+  const share = (box.w * box.h) / (img.naturalWidth * img.naturalHeight)
+  if (share > 0.85) return { file, cropped: false }
+  const blob = await cropToBlob(img, box)
+  return { file: new File([blob], 'recorte.jpg', { type: 'image/jpeg' }), cropped: true }
+}

@@ -6,6 +6,7 @@ import { prepareImage } from '../lib/photo.js'
 import { setBusy } from '../lib/appUpdate.js'
 import { openOverlay, closeOverlay } from '../lib/overlayBack.js'
 import CropDialog from './CropDialog.vue'
+import { autoCrop } from '../lib/cropSuggest.js'
 
 const props = defineProps({
   gift: { type: Object, default: null }, // null = nuevo regalo
@@ -44,6 +45,8 @@ async function pastePhoto() {
       const type = item.types.find((t) => t.startsWith('image/'))
       if (type) {
         const blob = await item.getType(type)
+        originalFile.value = null
+        autoCropped.value = false
         await usePhotoFile(new File([blob], 'imagen-pegada', { type }))
         return
       }
@@ -63,21 +66,40 @@ function onPasteEvent(e) {
   }
 }
 
-// Foto o pantallazo elegido: primero se ofrece recortarlo
+// Foto o pantallazo elegido: si parece pantallazo se recorta solo;
+// "Ajustar recorte" permite corregirlo a mano sobre la imagen original.
 const cropFile = ref(null)
+const originalFile = ref(null)
+const autoCropped = ref(false)
 
-function onPhoto(e) {
+async function onPhoto(e) {
   const file = e.target.files?.[0]
   e.target.value = ''
   if (!file) return
   if (!file.type.startsWith('image/')) { error.value = 'Elige una foto (JPG o PNG).'; return }
-  cropFile.value = file
+  photoBusy.value = true
+  error.value = ''
+  try {
+    const result = await autoCrop(file)
+    originalFile.value = file
+    await usePhotoFile(result.file)
+    autoCropped.value = result.cropped
+  } catch (err) {
+    error.value = err.message
+    photoBusy.value = false
+  }
+}
+
+function adjustCrop() {
+  if (!originalFile.value) return
+  cropFile.value = originalFile.value
   openOverlay(() => { cropFile.value = null })
 }
 
 async function onCropDone(blob) {
   closeOverlay()
   await usePhotoFile(new File([blob], 'recorte.jpg', { type: 'image/jpeg' }))
+  autoCropped.value = false
 }
 
 async function usePhotoFile(file) {
@@ -97,6 +119,8 @@ async function usePhotoFile(file) {
 }
 
 function removeOwnPhoto() {
+  originalFile.value = null
+  autoCropped.value = false
   if (photoPreview.value.startsWith('blob:')) URL.revokeObjectURL(photoPreview.value)
   photoBlob.value = null
   photoPreview.value = ''
@@ -211,11 +235,15 @@ onBeforeUnmount(() => {
           {{ photoBusy ? 'Preparando…' : photoPreview ? 'Cambiar foto' : 'Agregar foto o pantallazo' }}
         </button>
         <button v-if="canPaste" class="btn small" type="button" :disabled="photoBusy" @click="pastePhoto">Pegar imagen</button>
+        <button v-if="photoPreview && originalFile" class="btn small" type="button" :disabled="photoBusy" @click="adjustCrop">Ajustar recorte</button>
         <button v-if="photoPreview" class="btn small" type="button" :disabled="photoBusy" @click="removeOwnPhoto">Quitar foto</button>
       </div>
+      <p v-if="autoCropped && photoPreview" class="paste-tip auto-note" role="status">
+        ✓ Recorté el pantallazo automáticamente. Si no quedó bien, toca «Ajustar recorte».
+      </p>
       <p v-if="pasteHint" class="paste-hint" role="status">{{ pasteHint }}</p>
       <p v-else-if="!photoPreview" class="paste-tip">
-        Truco: saca un pantallazo del producto en la tienda, toca «Agregar foto» y elígelo. La app te propone el recorte.
+        Truco: saca un pantallazo del producto en la tienda, toca «Agregar foto» y elígelo. La app lo recorta sola.
       </p>
       <CropDialog v-if="cropFile" :file="cropFile" @done="onCropDone" @cancel="closeOverlay" />
       <input ref="fileInput" class="visually-hidden" type="file" accept="image/*" tabindex="-1" aria-hidden="true" @change="onPhoto" />
