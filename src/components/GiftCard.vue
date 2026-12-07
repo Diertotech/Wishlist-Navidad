@@ -66,7 +66,10 @@ const safeImg = computed(() => {
         <p class="claim-tag me">✓ Lo regalas tú</p>
         <button class="btn small" type="button" :disabled="busy" @click="emit('unclaim', claim)">Ya no lo regalaré</button>
       </template>
-      <p v-else class="claim-tag other">Ya lo regala {{ claimerName || 'otra persona' }}</p>
+      <p v-else class="claim-tag other">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>
+        Este regalo ya fue asignado por alguien
+      </p>
     </div>
 
     <div v-if="canEdit && !confirming" class="gift-actions">

@@ -177,8 +177,12 @@ input:focus, textarea:focus { border-color: var(--focus); outline: none; }
 .claim-btn { border-color: var(--green); color: var(--green); }
 .claim-tag { margin: 0; font-weight: 700; flex: 1 1 auto; }
 .claim-tag.me { color: var(--green); }
-.claim-tag.other { color: var(--muted); }
-.gift.taken { background: var(--surface); }
+.claim-tag.other { display: flex; align-items: center; gap: 8px; color: #50565d; background: #e7e5e2; border-radius: 10px; padding: 10px 12px; }
+.gift.taken { background: #f1f0ee; border-color: #dcd8d3; }
+.gift.taken .gift-main { opacity: 0.6; }
+.gift.taken .gift-img { filter: grayscale(1); }
 .gift.taken .gift-title { color: var(--muted); }
+.gift.taken .gift-link { color: var(--muted); }
 .gift.mine { border-color: var(--green); }
 .member-taken { font-size: 15px; font-weight: 700; color: var(--green); }
+.claim-tag.other svg { flex: none; }
