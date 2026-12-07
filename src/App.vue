@@ -4,6 +4,7 @@ import { useAuth } from './composables/useAuth.js'
 import FamilyAccess from './components/FamilyAccess.vue'
 import FamilyWishlist from './components/FamilyWishlist.vue'
 import { APP_NAME } from './config/family.js'
+import { updateReady, applyUpdate } from './lib/appUpdate.js'
 
 const { status, init } = useAuth()
 
@@ -25,6 +26,11 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="shell">
+    <div v-if="updateReady" class="update-banner" role="status">
+      <span>Hay una versión nueva de la app.</span>
+      <button class="btn small primary" type="button" @click="applyUpdate">Actualizar</button>
+    </div>
+
     <p v-if="status === 'loading'" class="center-msg" role="status">Cargando…</p>
 
     <section v-else-if="status === 'not-configured'" class="panel narrow">

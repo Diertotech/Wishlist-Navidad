@@ -3,6 +3,7 @@ import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { normalizeUrl, fetchPreview } from '../lib/linkPreview.js'
 import { LINK_PREVIEW } from '../config/family.js'
 import { prepareImage } from '../lib/photo.js'
+import { setBusy } from '../lib/appUpdate.js'
 
 const props = defineProps({
   gift: { type: Object, default: null }, // null = nuevo regalo
@@ -120,8 +121,9 @@ function submit() {
 
 watch([title, url], () => { if (error.value) error.value = '' })
 
-onMounted(() => titleInput.value?.focus())
+onMounted(() => { setBusy(true); titleInput.value?.focus() })
 onBeforeUnmount(() => {
+  setBusy(false)
   clearTimeout(timer)
   controller?.abort()
   if (photoPreview.value.startsWith('blob:') && saving.value === false) URL.revokeObjectURL(photoPreview.value)
