@@ -19,5 +19,19 @@
     <div id="app"></div>
     <noscript>Esta app necesita JavaScript activado.</noscript>
     <script type="module" src="/src/main.js"></script>
+    <script>
+      // Autorreparación: si la app quedó sin estilos (caché de una versión vieja),
+      // borra la caché de la app y recarga una sola vez. No cierra la sesión.
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          if (getComputedStyle(document.documentElement).getPropertyValue('--red').trim()) return;
+          try { if (sessionStorage.getItem('wl-heal')) return; sessionStorage.setItem('wl-heal', '1'); } catch (e) {}
+          var jobs = [];
+          if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+          if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+          Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+        }, 2500);
+      });
+    </script>
   </body>
 </html>
