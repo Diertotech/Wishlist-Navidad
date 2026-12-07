@@ -5,6 +5,7 @@ import { useWishlist } from '../composables/useWishlist.js'
 import MemberAvatar from './MemberAvatar.vue'
 import GiftCard from './GiftCard.vue'
 import GiftForm from './GiftForm.vue'
+import ImageViewer from './ImageViewer.vue'
 import { APP_NAME, CHRISTMAS_COUNTDOWN } from '../config/family.js'
 
 const { memberId, familyId, leave } = useAuth()
@@ -74,7 +75,19 @@ function goHome() {
   if (history.state?.member) history.back()
   else { selectedId.value = null; formOpen.value = false }
 }
+// Foto en grande: también se cierra con el botón "atrás" del teléfono
+const viewer = ref(null)
+function openViewer(photo) {
+  viewer.value = photo
+  history.pushState({ member: selectedId.value, viewer: true }, '')
+}
+function closeViewer() {
+  if (history.state?.viewer) history.back()
+  else viewer.value = null
+}
+
 function onPopState(e) {
+  if (viewer.value && !e.state?.viewer) { viewer.value = null; return }
   selectedId.value = e.state?.member ?? null
   formOpen.value = false
   editing.value = null
@@ -240,6 +253,7 @@ onBeforeUnmount(() => {
             :busy="busyId === g.id"
             @edit="openForm"
             @delete="onDelete"
+            @zoom="openViewer"
           />
         </div>
         <p v-else class="empty">
@@ -247,6 +261,8 @@ onBeforeUnmount(() => {
         </p>
       </template>
     </template>
+
+    <ImageViewer v-if="viewer" :src="viewer.src" :title="viewer.title" @close="closeViewer" />
 
     <p v-if="notice" class="toast" role="status" aria-live="polite">{{ notice }}</p>
   </div>

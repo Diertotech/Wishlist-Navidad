@@ -162,3 +162,8 @@ input:focus, textarea:focus { border-color: var(--focus); outline: none; }
 .photo-buttons { display: flex; flex-wrap: wrap; gap: 10px; flex: 1 1 160px; }
 .photo-buttons .btn { flex: 1 1 140px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Foto tocable para verla en grande */
+.gift-img-btn { position: relative; flex: none; padding: 0; border: 0; background: none; border-radius: 12px; cursor: zoom-in; touch-action: manipulation; }
+.gift-img-btn .gift-img { display: block; }
+.zoom-hint { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgb(255 255 255 / 0.92); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); }

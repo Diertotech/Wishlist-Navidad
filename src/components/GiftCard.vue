@@ -7,7 +7,7 @@ const props = defineProps({
   photoUrl: { type: String, default: '' },
   busy: { type: Boolean, default: false },
 })
-const emit = defineEmits(['edit', 'delete'])
+const emit = defineEmits(['edit', 'delete', 'zoom'])
 
 const confirming = ref(false)
 const imgFailed = ref(false)
@@ -27,7 +27,18 @@ const safeImg = computed(() => {
 <template>
   <article class="gift">
     <div class="gift-main">
-      <img v-if="safeImg" class="gift-img" :src="safeImg" alt="" loading="lazy" referrerpolicy="no-referrer" @error="imgFailed = true" />
+      <button
+        v-if="safeImg"
+        type="button"
+        class="gift-img-btn"
+        :aria-label="`Ver foto de ${gift.title} en grande`"
+        @click="emit('zoom', { src: safeImg, title: gift.title })"
+      >
+        <img class="gift-img" :src="safeImg" alt="" loading="lazy" referrerpolicy="no-referrer" @error="imgFailed = true" />
+        <span class="zoom-hint" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15 15l5 5M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </span>
+      </button>
       <span v-else class="gift-img placeholder" aria-hidden="true">
         <svg viewBox="0 0 48 48" width="34" height="34"><rect x="8" y="20" width="32" height="22" rx="3" fill="currentColor" opacity=".25"/><rect x="6" y="14" width="36" height="9" rx="2" fill="currentColor" opacity=".45"/><rect x="21" y="14" width="6" height="28" fill="currentColor"/><path d="M24 14c-4-7-12-7-12-2 0 3 6 2 12 2zm0 0c4-7 12-7 12-2 0 3-6 2-12 2z" fill="none" stroke="currentColor" stroke-width="3"/></svg>
       </span>
