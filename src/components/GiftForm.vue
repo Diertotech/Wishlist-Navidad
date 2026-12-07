@@ -1,6 +1,6 @@
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
-import { normalizeUrl, fetchPreview } from '../lib/linkPreview.js'
+import { normalizeUrl, fetchPreview, isGenericImage, isGenericTitle, titleFromUrl } from '../lib/linkPreview.js'
 import { LINK_PREVIEW } from '../config/family.js'
 import { prepareImage } from '../lib/photo.js'
 import { setBusy } from '../lib/appUpdate.js'
@@ -29,10 +29,46 @@ const photoBusy = ref(false)
 
 function pickPhoto() { fileInput.value?.click() }
 
+// Pegar una imagen copiada (en la tienda: mantener presionada la foto → «Copiar imagen»)
+const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.read
+const pasteHint = ref('')
+
+async function pastePhoto() {
+  error.value = ''
+  pasteHint.value = ''
+  try {
+    const items = await navigator.clipboard.read()
+    for (const item of items) {
+      const type = item.types.find((t) => t.startsWith('image/'))
+      if (type) {
+        const blob = await item.getType(type)
+        await usePhotoFile(new File([blob], 'imagen-pegada', { type }))
+        return
+      }
+    }
+    pasteHint.value = 'No hay ninguna imagen copiada. En la tienda, mantén presionada la foto del producto y elige «Copiar imagen».'
+  } catch {
+    pasteHint.value = 'No se pudo leer la imagen copiada. Si el teléfono pregunta, toca «Permitir» y vuelve a intentarlo.'
+  }
+}
+
+// También funciona con Ctrl+V en tablets o computadores con teclado
+function onPasteEvent(e) {
+  const file = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'))
+  if (file) {
+    e.preventDefault()
+    usePhotoFile(file)
+  }
+}
+
 async function onPhoto(e) {
   const file = e.target.files?.[0]
   e.target.value = ''
   if (!file) return
+  await usePhotoFile(file)
+}
+
+async function usePhotoFile(file) {
   photoBusy.value = true
   error.value = ''
   try {
@@ -80,11 +116,17 @@ async function runPreview(clean) {
   try {
     const p = await fetchPreview(clean, controller.signal)
     if (previewFor !== clean) return
-    image.value = p.image
-    previewState.value = p.image ? 'found' : 'none'
-    if (p.title && !title.value.trim()) title.value = p.title
+    const goodImage = p.image && !isGenericImage(clean, p.image) ? p.image : ''
+    image.value = goodImage
+    previewState.value = goodImage ? 'found' : 'none'
+    const goodTitle = p.title && !isGenericTitle(clean, p.title) ? p.title : titleFromUrl(clean)
+    if (goodTitle && !title.value.trim()) title.value = goodTitle
   } catch {
-    if (previewFor === clean) previewState.value = 'none'
+    if (previewFor === clean) {
+      previewState.value = 'none'
+      const t = titleFromUrl(clean)
+      if (t && !title.value.trim()) title.value = t
+    }
   } finally {
     clearTimeout(timeout)
   }
@@ -131,7 +173,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <form class="panel gift-form" novalidate @submit.prevent="submit">
+  <form class="panel gift-form" novalidate @submit.prevent="submit" @paste="onPasteEvent">
     <h2>{{ gift ? 'Editar regalo' : 'Agregar regalo' }}</h2>
 
     <label for="gift-title">¿Qué regalo quieres? <span class="req">(obligatorio)</span></label>
@@ -145,7 +187,7 @@ onBeforeUnmount(() => {
       <span>
         {{ previewState === 'loading' ? 'Buscando la foto del producto…'
           : previewState === 'found' ? 'Foto encontrada'
-          : 'No encontré foto en el enlace. Puedes agregar una tuya aquí abajo.' }}
+          : 'La tienda no deja ver la foto. Copia la imagen del producto y pégala aquí abajo.' }}
       </span>
     </div>
 
@@ -156,8 +198,13 @@ onBeforeUnmount(() => {
         <button class="btn small" type="button" :disabled="photoBusy" @click="pickPhoto">
           {{ photoBusy ? 'Preparando…' : photoPreview ? 'Cambiar foto' : 'Agregar foto' }}
         </button>
+        <button v-if="canPaste" class="btn small" type="button" :disabled="photoBusy" @click="pastePhoto">Pegar imagen</button>
         <button v-if="photoPreview" class="btn small" type="button" :disabled="photoBusy" @click="removeOwnPhoto">Quitar foto</button>
       </div>
+      <p v-if="pasteHint" class="paste-hint" role="status">{{ pasteHint }}</p>
+      <p v-else-if="canPaste && !photoPreview" class="paste-tip">
+        Truco: en la tienda mantén presionada la foto del producto, elige «Copiar imagen» y aquí toca «Pegar imagen».
+      </p>
       <input ref="fileInput" class="visually-hidden" type="file" accept="image/*" tabindex="-1" aria-hidden="true" @change="onPhoto" />
     </div>
 

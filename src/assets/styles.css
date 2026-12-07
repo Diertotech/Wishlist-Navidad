@@ -186,3 +186,5 @@ input:focus, textarea:focus { border-color: var(--focus); outline: none; }
 .gift.mine { border-color: var(--green); }
 .member-taken { font-size: 15px; font-weight: 700; color: var(--green); }
 .claim-tag.other svg { flex: none; }
+.paste-tip, .paste-hint { flex: 1 0 100%; margin: 4px 0 0; font-size: 15px; color: var(--muted); }
+.paste-hint { color: var(--red-dark); font-weight: 700; }
