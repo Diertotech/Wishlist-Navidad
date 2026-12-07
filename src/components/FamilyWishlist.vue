@@ -6,6 +6,7 @@ import MemberAvatar from './MemberAvatar.vue'
 import GiftCard from './GiftCard.vue'
 import GiftForm from './GiftForm.vue'
 import ImageViewer from './ImageViewer.vue'
+import { consumeOverlayPop } from '../lib/overlayBack.js'
 import { APP_NAME, CHRISTMAS_COUNTDOWN } from '../config/family.js'
 
 const { memberId, familyId, leave } = useAuth()
@@ -124,6 +125,7 @@ function closeViewer() {
 }
 
 function onPopState(e) {
+  if (consumeOverlayPop()) return
   if (viewer.value && !e.state?.viewer) { viewer.value = null; return }
   selectedId.value = e.state?.member ?? null
   formOpen.value = false

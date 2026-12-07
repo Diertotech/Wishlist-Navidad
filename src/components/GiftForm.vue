@@ -4,6 +4,8 @@ import { normalizeUrl, fetchPreview, isGenericImage, isGenericTitle, titleFromUr
 import { LINK_PREVIEW } from '../config/family.js'
 import { prepareImage } from '../lib/photo.js'
 import { setBusy } from '../lib/appUpdate.js'
+import { openOverlay, closeOverlay } from '../lib/overlayBack.js'
+import CropDialog from './CropDialog.vue'
 
 const props = defineProps({
   gift: { type: Object, default: null }, // null = nuevo regalo
@@ -61,11 +63,21 @@ function onPasteEvent(e) {
   }
 }
 
-async function onPhoto(e) {
+// Foto o pantallazo elegido: primero se ofrece recortarlo
+const cropFile = ref(null)
+
+function onPhoto(e) {
   const file = e.target.files?.[0]
   e.target.value = ''
   if (!file) return
-  await usePhotoFile(file)
+  if (!file.type.startsWith('image/')) { error.value = 'Elige una foto (JPG o PNG).'; return }
+  cropFile.value = file
+  openOverlay(() => { cropFile.value = null })
+}
+
+async function onCropDone(blob) {
+  closeOverlay()
+  await usePhotoFile(new File([blob], 'recorte.jpg', { type: 'image/jpeg' }))
 }
 
 async function usePhotoFile(file) {
@@ -187,7 +199,7 @@ onBeforeUnmount(() => {
       <span>
         {{ previewState === 'loading' ? 'Buscando la foto del producto…'
           : previewState === 'found' ? 'Foto encontrada'
-          : 'La tienda no deja ver la foto. Copia la imagen del producto y pégala aquí abajo.' }}
+          : 'La tienda no deja ver la foto. Saca un pantallazo del producto y agrégalo abajo: la app te ayuda a recortarlo.' }}
       </span>
     </div>
 
@@ -196,15 +208,16 @@ onBeforeUnmount(() => {
       <img v-if="photoPreview" :src="photoPreview" alt="Foto del regalo" />
       <div class="photo-buttons">
         <button class="btn small" type="button" :disabled="photoBusy" @click="pickPhoto">
-          {{ photoBusy ? 'Preparando…' : photoPreview ? 'Cambiar foto' : 'Agregar foto' }}
+          {{ photoBusy ? 'Preparando…' : photoPreview ? 'Cambiar foto' : 'Agregar foto o pantallazo' }}
         </button>
         <button v-if="canPaste" class="btn small" type="button" :disabled="photoBusy" @click="pastePhoto">Pegar imagen</button>
         <button v-if="photoPreview" class="btn small" type="button" :disabled="photoBusy" @click="removeOwnPhoto">Quitar foto</button>
       </div>
       <p v-if="pasteHint" class="paste-hint" role="status">{{ pasteHint }}</p>
-      <p v-else-if="canPaste && !photoPreview" class="paste-tip">
-        Truco: en la tienda mantén presionada la foto del producto, elige «Copiar imagen» y aquí toca «Pegar imagen».
+      <p v-else-if="!photoPreview" class="paste-tip">
+        Truco: saca un pantallazo del producto en la tienda, toca «Agregar foto» y elígelo. La app te propone el recorte.
       </p>
+      <CropDialog v-if="cropFile" :file="cropFile" @done="onCropDone" @cancel="closeOverlay" />
       <input ref="fileInput" class="visually-hidden" type="file" accept="image/*" tabindex="-1" aria-hidden="true" @change="onPhoto" />
     </div>
 
