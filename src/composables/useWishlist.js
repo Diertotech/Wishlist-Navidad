@@ -13,7 +13,15 @@ let channel = null
 let loading = null
 let photoTimer = null
 
-const GIFT_FIELDS = 'id, member_id, title, url, image_url, photo_path, note, created_at, updated_at'
+const BASE_FIELDS = 'id, member_id, title, url, image_url, photo_path, note, created_at, updated_at'
+// Hasta 3 fotos por regalo (columna photo_paths). Si aún no se corrió el SQL en Supabase, se usa 1 foto.
+const multiPhotos = ref(true)
+const giftFields = () => (multiPhotos.value ? BASE_FIELDS + ', photo_paths' : BASE_FIELDS)
+
+export function photosOf(g) {
+  if (Array.isArray(g?.photo_paths) && g.photo_paths.length) return g.photo_paths
+  return g?.photo_path ? [g.photo_path] : []
+}
 const PHOTO_BUCKET = 'gift-photos'
 const SIGNED_URL_SECONDS = 60 * 60 * 12
 
@@ -30,7 +38,7 @@ function sortGifts() {
 
 // Las fotos están en un bucket privado: se piden URLs firmadas solo para las que faltan
 async function refreshPhotoUrls() {
-  const missing = [...new Set(gifts.value.map((g) => g.photo_path).filter((p) => p && !photoUrls.value[p]))]
+  const missing = [...new Set(gifts.value.flatMap(photosOf).filter((p) => p && !photoUrls.value[p]))]
   if (!missing.length) return
   const { data, error } = await supabase.storage.from(PHOTO_BUCKET).createSignedUrls(missing, SIGNED_URL_SECONDS)
   if (error || !data) return
@@ -48,7 +56,7 @@ function upsertLocal(row) {
   const i = gifts.value.findIndex((g) => g.id === row.id)
   if (i >= 0) gifts.value.splice(i, 1, row)
   else { gifts.value.push(row); sortGifts() }
-  if (row.photo_path) schedulePhotoUrls()
+  if (photosOf(row).length) schedulePhotoUrls()
 }
 
 function removeLocal(id) {
@@ -66,10 +74,14 @@ async function loadAvatars() {
 }
 
 async function doLoad() {
-  const [m, g] = await Promise.all([
+  let [m, g] = await Promise.all([
     supabase.from('members').select('id, display_name, avatar_path, sort_order').order('sort_order'),
-    supabase.from('gifts').select(GIFT_FIELDS).order('created_at'),
+    supabase.from('gifts').select(giftFields()).order('created_at'),
   ])
+  if (g.error && multiPhotos.value && /photo_paths/.test(g.error.message || '')) {
+    multiPhotos.value = false
+    g = await supabase.from('gifts').select(giftFields()).order('created_at')
+  }
   const err = m.error || g.error
   if (err) {
     loadError.value = isNetworkError(err)
@@ -162,7 +174,7 @@ async function addGift(memberId, fields) {
   const { data, error } = await supabase
     .from('gifts')
     .insert({ member_id: memberId, ...fields })
-    .select(GIFT_FIELDS)
+    .select(giftFields())
     .single()
   if (error) throw friendly(error)
   upsertLocal(data)
@@ -174,7 +186,7 @@ async function updateGift(id, fields) {
     .from('gifts')
     .update(fields)
     .eq('id', id)
-    .select(GIFT_FIELDS)
+    .select(giftFields())
     .single()
   if (error) throw friendly(error)
   upsertLocal(data)
@@ -185,7 +197,7 @@ async function deleteGift(gift) {
   const { error } = await supabase.from('gifts').delete().eq('id', gift.id)
   if (error) throw friendly(error)
   removeLocal(gift.id)
-  removePhoto(gift.photo_path)
+  for (const p of photosOf(gift)) removePhoto(p)
 }
 
 async function claimGift(giftId, memberId) {
@@ -224,7 +236,7 @@ function reset() {
 
 export function useWishlist() {
   return {
-    members, gifts, avatarUrls, photoUrls, loaded, loadError, claims, claimsAvailable, claimGift, unclaimGift,
+    members, gifts, avatarUrls, photoUrls, loaded, loadError, multiPhotos, claims, claimsAvailable, claimGift, unclaimGift,
     load, subscribe, unsubscribe, reset,
     addGift, updateGift, deleteGift, uploadPhoto, removePhoto,
   }

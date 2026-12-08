@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useAuth } from '../composables/useAuth.js'
-import { useWishlist } from '../composables/useWishlist.js'
+import { useWishlist, photosOf } from '../composables/useWishlist.js'
 import MemberAvatar from './MemberAvatar.vue'
 import GiftCard from './GiftCard.vue'
 import GiftForm from './GiftForm.vue'
@@ -11,7 +11,7 @@ import { APP_NAME, CHRISTMAS_COUNTDOWN } from '../config/family.js'
 
 const { memberId, familyId, leave } = useAuth()
 const {
-  members, gifts, avatarUrls, photoUrls, loaded, loadError,
+  members, gifts, avatarUrls, photoUrls, loaded, loadError, multiPhotos,
   load, subscribe, unsubscribe, reset, addGift, updateGift, deleteGift, uploadPhoto, removePhoto,
   claims, claimsAvailable, claimGift, unclaimGift,
 } = useWishlist()
@@ -143,22 +143,36 @@ function closeForm() {
   editing.value = null
 }
 
-async function onSave(fields, { done, fail }, photo = {}) {
-  const oldPath = editing.value?.photo_path || null
-  let newPath = null
+// Fotos que se muestran en la tarjeta: las propias (en orden) o, si no hay, la del enlace
+function cardPhotos(g) {
+  const own = photosOf(g).map((p) => photoUrls.value[p]).filter(Boolean)
+  if (own.length) return own
+  return /^https:\/\//i.test(g.image_url || '') ? [g.image_url] : []
+}
+
+async function onSave(fields, { done, fail }, photo = { items: [] }) {
+  const oldPaths = editing.value ? photosOf(editing.value) : []
+  const uploaded = []
   try {
-    if (photo.photoBlob) newPath = await uploadPhoto(familyId.value, memberId.value, photo.photoBlob)
-    const row = { ...fields }
-    if (newPath) row.photo_path = newPath
-    else if (photo.clearPhoto) row.photo_path = null
+    const finalPaths = []
+    for (const it of photo.items) {
+      if (it.path) finalPaths.push(it.path)
+      else {
+        const p = await uploadPhoto(familyId.value, memberId.value, it.blob)
+        uploaded.push(p)
+        finalPaths.push(p)
+      }
+    }
+    const row = { ...fields, photo_path: finalPaths[0] || null }
+    if (multiPhotos.value) row.photo_paths = finalPaths
     if (editing.value) await updateGift(editing.value.id, row)
     else await addGift(memberId.value, row)
-    if (oldPath && (newPath || photo.clearPhoto)) removePhoto(oldPath)
+    for (const p of oldPaths) if (!finalPaths.includes(p)) removePhoto(p)
     done()
     closeForm()
     flash('Regalo guardado')
   } catch (e) {
-    if (newPath) removePhoto(newPath) // no dejar fotos huérfanas
+    for (const p of uploaded) removePhoto(p) // no dejar fotos huérfanas
     fail(e.message)
   }
 }
@@ -272,7 +286,8 @@ onBeforeUnmount(() => {
         v-if="formOpen && isMine"
         :key="editing?.id || 'new'"
         :gift="editing"
-        :photo-url="editing?.photo_path ? photoUrls[editing.photo_path] || '' : ''"
+        :photo-urls="photoUrls"
+        :max-photos="multiPhotos ? 3 : 1"
         @save="onSave"
         @cancel="closeForm"
       />
@@ -293,7 +308,7 @@ onBeforeUnmount(() => {
             v-for="g in selectedGifts"
             :key="g.id"
             :gift="g"
-            :photo-url="g.photo_path ? photoUrls[g.photo_path] || '' : ''"
+            :photos="cardPhotos(g)"
             :can-edit="isMine && online"
             :busy="busyId === g.id"
             @edit="openForm"
@@ -313,7 +328,7 @@ onBeforeUnmount(() => {
       </template>
     </template>
 
-    <ImageViewer v-if="viewer" :src="viewer.src" :title="viewer.title" @close="closeViewer" />
+    <ImageViewer v-if="viewer" :photos="viewer.photos" :index="viewer.index" :title="viewer.title" @close="closeViewer" />
 
     <p v-if="notice" class="toast" role="status" aria-live="polite">{{ notice }}</p>
   </div>

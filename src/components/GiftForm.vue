@@ -7,10 +7,12 @@ import { setBusy } from '../lib/appUpdate.js'
 import { openOverlay, closeOverlay } from '../lib/overlayBack.js'
 import CropDialog from './CropDialog.vue'
 import { autoCrop } from '../lib/cropSuggest.js'
+import { photosOf } from '../composables/useWishlist.js'
 
 const props = defineProps({
   gift: { type: Object, default: null }, // null = nuevo regalo
-  photoUrl: { type: String, default: '' }, // foto propia ya guardada (URL firmada)
+  photoUrls: { type: Object, default: () => ({}) }, // URLs firmadas de fotos ya guardadas
+  maxPhotos: { type: Number, default: 3 },
 })
 const emit = defineEmits(['save', 'cancel'])
 
@@ -24,13 +26,27 @@ const saving = ref(false)
 const titleInput = ref(null)
 const fileInput = ref(null)
 
-// Foto propia: tiene prioridad sobre la foto del enlace
-const photoBlob = ref(null)
-const photoPreview = ref(props.photoUrl || '')
-const clearPhoto = ref(false)
+// Fotos propias (hasta maxPhotos). La primera es la principal.
+// Cada una es { key, path } si ya estaba guardada o { key, blob, url, original, auto } si es nueva.
+const photos = ref(photosOf(props.gift).slice(0, props.maxPhotos).map((p) => ({ key: p, path: p, url: props.photoUrls[p] || '' })))
 const photoBusy = ref(false)
+const lastAuto = ref(false)
+const full = () => photos.value.length >= props.maxPhotos
 
 function pickPhoto() { fileInput.value?.click() }
+
+async function addPhoto(file, extra = {}) {
+  if (full()) return
+  const blob = await prepareImage(file)
+  photos.value.push({ key: Math.random().toString(36).slice(2), blob, url: URL.createObjectURL(blob), original: null, auto: false, ...extra })
+}
+
+function removePhoto(i) {
+  const it = photos.value[i]
+  if (it?.url?.startsWith('blob:')) URL.revokeObjectURL(it.url)
+  photos.value.splice(i, 1)
+  lastAuto.value = false
+}
 
 // Pegar una imagen copiada (en la tienda: mantener presionada la foto → «Copiar imagen»)
 const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.read
@@ -45,9 +61,8 @@ async function pastePhoto() {
       const type = item.types.find((t) => t.startsWith('image/'))
       if (type) {
         const blob = await item.getType(type)
-        originalFile.value = null
-        autoCropped.value = false
-        await usePhotoFile(new File([blob], 'imagen-pegada', { type }))
+        photoBusy.value = true
+        try { await addPhoto(new File([blob], 'imagen-pegada', { type })) } finally { photoBusy.value = false }
         return
       }
     }
@@ -58,59 +73,35 @@ async function pastePhoto() {
 }
 
 // También funciona con Ctrl+V en tablets o computadores con teclado
-function onPasteEvent(e) {
+async function onPasteEvent(e) {
   const file = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'))
-  if (file) {
+  if (file && !full()) {
     e.preventDefault()
-    usePhotoFile(file)
+    photoBusy.value = true
+    try { await addPhoto(file) } catch (err) { error.value = err.message } finally { photoBusy.value = false }
   }
 }
 
-// Foto o pantallazo elegido: si parece pantallazo se recorta solo;
-// "Ajustar recorte" permite corregirlo a mano sobre la imagen original.
+// Foto o pantallazo elegido (se pueden elegir varias a la vez): si parece pantallazo
+// se recorta solo; "Ajustar" permite corregirlo a mano sobre la imagen original.
 const cropFile = ref(null)
-const originalFile = ref(null)
-const autoCropped = ref(false)
+const cropIndex = ref(-1)
 
 async function onPhoto(e) {
-  const file = e.target.files?.[0]
+  const files = [...(e.target.files || [])]
   e.target.value = ''
-  if (!file) return
-  if (!file.type.startsWith('image/')) { error.value = 'Elige una foto (JPG o PNG).'; return }
+  if (!files.length) return
   photoBusy.value = true
   error.value = ''
+  lastAuto.value = false
   try {
-    const result = await autoCrop(file)
-    originalFile.value = file
-    await usePhotoFile(result.file)
-    autoCropped.value = result.cropped
-  } catch (err) {
-    error.value = err.message
-    photoBusy.value = false
-  }
-}
-
-function adjustCrop() {
-  if (!originalFile.value) return
-  cropFile.value = originalFile.value
-  openOverlay(() => { cropFile.value = null })
-}
-
-async function onCropDone(blob) {
-  closeOverlay()
-  await usePhotoFile(new File([blob], 'recorte.jpg', { type: 'image/jpeg' }))
-  autoCropped.value = false
-}
-
-async function usePhotoFile(file) {
-  photoBusy.value = true
-  error.value = ''
-  try {
-    const blob = await prepareImage(file)
-    if (photoBlob.value && photoPreview.value.startsWith('blob:')) URL.revokeObjectURL(photoPreview.value)
-    photoBlob.value = blob
-    photoPreview.value = URL.createObjectURL(blob)
-    clearPhoto.value = false
+    for (const file of files) {
+      if (full()) { error.value = `Puedes poner hasta ${props.maxPhotos} fotos por regalo.`; break }
+      if (!file.type.startsWith('image/')) { error.value = 'Elige fotos (JPG o PNG).'; continue }
+      const result = await autoCrop(file)
+      await addPhoto(result.file, { original: file, auto: result.cropped })
+      if (result.cropped) lastAuto.value = true
+    }
   } catch (err) {
     error.value = err.message
   } finally {
@@ -118,13 +109,30 @@ async function usePhotoFile(file) {
   }
 }
 
-function removeOwnPhoto() {
-  originalFile.value = null
-  autoCropped.value = false
-  if (photoPreview.value.startsWith('blob:')) URL.revokeObjectURL(photoPreview.value)
-  photoBlob.value = null
-  photoPreview.value = ''
-  clearPhoto.value = true
+function adjustCrop(i) {
+  const it = photos.value[i]
+  if (!it?.original) return
+  cropIndex.value = i
+  cropFile.value = it.original
+  openOverlay(() => { cropFile.value = null })
+}
+
+async function onCropDone(blob) {
+  const i = cropIndex.value
+  closeOverlay()
+  const it = photos.value[i]
+  if (!it) return
+  photoBusy.value = true
+  try {
+    const ready = await prepareImage(new File([blob], 'recorte.jpg', { type: 'image/jpeg' }))
+    if (it.url?.startsWith('blob:')) URL.revokeObjectURL(it.url)
+    photos.value.splice(i, 1, { ...it, blob: ready, url: URL.createObjectURL(ready), auto: false })
+    lastAuto.value = false
+  } catch (err) {
+    error.value = err.message
+  } finally {
+    photoBusy.value = false
+  }
 }
 
 let previewFor = props.gift?.url ?? ''
@@ -192,8 +200,7 @@ function submit() {
     done: () => { saving.value = false },
     fail: (msg) => { saving.value = false; error.value = msg },
   }, {
-    photoBlob: photoBlob.value,
-    clearPhoto: clearPhoto.value && !photoBlob.value,
+    items: photos.value.map((it) => (it.path ? { path: it.path } : { blob: it.blob })),
   })
 }
 
@@ -204,7 +211,7 @@ onBeforeUnmount(() => {
   setBusy(false)
   clearTimeout(timer)
   controller?.abort()
-  if (photoPreview.value.startsWith('blob:') && saving.value === false) URL.revokeObjectURL(photoPreview.value)
+  if (!saving.value) for (const it of photos.value) if (it.url?.startsWith('blob:')) URL.revokeObjectURL(it.url)
 })
 </script>
 
@@ -227,26 +234,36 @@ onBeforeUnmount(() => {
       </span>
     </div>
 
-    <p class="field-label">Foto <span class="opt">(opcional)</span></p>
+    <p class="field-label">
+      {{ maxPhotos > 1 ? 'Fotos' : 'Foto' }}
+      <span class="opt">(opcional{{ maxPhotos > 1 ? `, hasta ${maxPhotos}` : '' }})</span>
+    </p>
     <div class="photo-pick">
-      <img v-if="photoPreview" :src="photoPreview" alt="Foto del regalo" />
-      <div class="photo-buttons">
-        <button class="btn small" type="button" :disabled="photoBusy" @click="pickPhoto">
-          {{ photoBusy ? 'Preparando…' : photoPreview ? 'Cambiar foto' : 'Agregar foto o pantallazo' }}
-        </button>
-        <button v-if="canPaste" class="btn small" type="button" :disabled="photoBusy" @click="pastePhoto">Pegar imagen</button>
-        <button v-if="photoPreview && originalFile" class="btn small" type="button" :disabled="photoBusy" @click="adjustCrop">Ajustar recorte</button>
-        <button v-if="photoPreview" class="btn small" type="button" :disabled="photoBusy" @click="removeOwnPhoto">Quitar foto</button>
+      <div v-if="photos.length" class="photo-grid">
+        <figure v-for="(it, i) in photos" :key="it.key" class="photo-item">
+          <img :src="it.url" :alt="`Foto ${i + 1}`" />
+          <span v-if="i === 0 && photos.length > 1" class="photo-main">Principal</span>
+          <div class="photo-item-actions">
+            <button v-if="it.original" class="btn tiny" type="button" :disabled="photoBusy" @click="adjustCrop(i)">Ajustar</button>
+            <button class="btn tiny" type="button" :disabled="photoBusy" :aria-label="`Quitar foto ${i + 1}`" @click="removePhoto(i)">Quitar</button>
+          </div>
+        </figure>
       </div>
-      <p v-if="autoCropped && photoPreview" class="paste-tip auto-note" role="status">
-        ✓ Recorté el pantallazo automáticamente. Si no quedó bien, toca «Ajustar recorte».
+      <div class="photo-buttons">
+        <button v-if="photos.length < maxPhotos" class="btn small" type="button" :disabled="photoBusy" @click="pickPhoto">
+          {{ photoBusy ? 'Preparando…' : photos.length ? 'Agregar otra foto' : 'Agregar foto o pantallazo' }}
+        </button>
+        <button v-if="canPaste && photos.length < maxPhotos" class="btn small" type="button" :disabled="photoBusy" @click="pastePhoto">Pegar imagen</button>
+      </div>
+      <p v-if="lastAuto" class="paste-tip auto-note" role="status">
+        ✓ Recorté el pantallazo automáticamente. Si no quedó bien, toca «Ajustar» bajo la foto.
       </p>
       <p v-if="pasteHint" class="paste-hint" role="status">{{ pasteHint }}</p>
-      <p v-else-if="!photoPreview" class="paste-tip">
+      <p v-else-if="!photos.length" class="paste-tip">
         Truco: saca un pantallazo del producto en la tienda, toca «Agregar foto» y elígelo. La app lo recorta sola.
       </p>
       <CropDialog v-if="cropFile" :file="cropFile" @done="onCropDone" @cancel="closeOverlay" />
-      <input ref="fileInput" class="visually-hidden" type="file" accept="image/*" tabindex="-1" aria-hidden="true" @change="onPhoto" />
+      <input ref="fileInput" class="visually-hidden" type="file" accept="image/*" :multiple="maxPhotos > 1" tabindex="-1" aria-hidden="true" @change="onPhoto" />
     </div>
 
     <label for="gift-note">Nota <span class="opt">(opcional)</span></label>
