@@ -116,7 +116,8 @@ watch(selectedId, (id) => {
 })
 
 // Próxima fecha especial: Navidad o el cumpleaños más cercano
-const christmasLine = computed(() => (CHRISTMAS_COUNTDOWN ? nextEvent(members.value, memberId.value) : ''))
+// Se calcula solo cuando ya llegaron los cumpleaños; antes mostraría Navidad por error
+const christmasLine = computed(() => (CHRISTMAS_COUNTDOWN && loaded.value ? nextEvent(members.value, memberId.value) : ''))
 
 function flash(msg) {
   notice.value = msg
@@ -248,7 +249,7 @@ onBeforeUnmount(() => {
       <header class="top">
         <div>
           <h1 class="title">{{ APP_NAME }}</h1>
-          <p v-if="christmasLine" class="season">{{ christmasLine }}</p>
+          <p v-if="CHRISTMAS_COUNTDOWN" class="season" aria-live="polite">{{ christmasLine || '\u00a0' }}</p>
         </div>
         <div v-if="me" class="who-am-i">
           <span>Bienvenido <strong>{{ me.display_name }}</strong></span>
