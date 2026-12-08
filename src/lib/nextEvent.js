@@ -56,3 +56,11 @@ export function isBirthdayToday(member, now = new Date()) {
   const last = new Date(y, member.birth_month, 0).getDate()
   return now.getMonth() + 1 === member.birth_month && now.getDate() === Math.min(member.birth_day, last)
 }
+
+// ¿Su cumpleaños es hoy o dentro de los próximos `days` días? (para la coronita)
+export function isBirthdaySoon(member, days = 7, now = new Date()) {
+  if (!member?.birth_month || !member?.birth_day) return false
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const next = nextDate(today, member.birth_month, member.birth_day)
+  return Math.round((next - today) / DAY) <= days
+}

@@ -7,7 +7,7 @@ import GiftCard from './GiftCard.vue'
 import GiftForm from './GiftForm.vue'
 import ImageViewer from './ImageViewer.vue'
 import BirthdayCrown from './BirthdayCrown.vue'
-import { nextEvent, isBirthdayToday } from '../lib/nextEvent.js'
+import { nextEvent, isBirthdaySoon } from '../lib/nextEvent.js'
 import { consumeOverlayPop } from '../lib/overlayBack.js'
 import { APP_NAME, CHRISTMAS_COUNTDOWN } from '../config/family.js'
 
@@ -250,7 +250,7 @@ onBeforeUnmount(() => {
           :class="{ mine: m.id === memberId }"
           @click="openMember(m.id)"
         >
-          <BirthdayCrown v-if="isBirthdayToday(m)" class="card-crown" />
+          <BirthdayCrown v-if="isBirthdaySoon(m)" class="card-crown" />
           <MemberAvatar :member="m" :index="indexOf(m)" :photo-url="photo(m)" :size="96" />
           <span class="member-name">{{ m.display_name }}</span>
           <span class="member-count">
@@ -271,7 +271,7 @@ onBeforeUnmount(() => {
       <header class="list-head">
         <MemberAvatar :member="selected" :index="indexOf(selected)" :photo-url="photo(selected)" :size="72" />
         <div>
-          <h1 class="title">{{ isMine ? 'Mi lista' : selected.display_name }}<BirthdayCrown v-if="isBirthdayToday(selected)" class="title-crown" /></h1>
+          <h1 class="title">{{ isMine ? 'Mi lista' : selected.display_name }}<BirthdayCrown v-if="isBirthdaySoon(selected)" class="title-crown" /></h1>
           <p class="muted">
             {{ selectedGifts.length === 1 ? '1 regalo' : `${selectedGifts.length} regalos` }}
           </p>
