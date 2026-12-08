@@ -211,3 +211,7 @@ input:focus, textarea:focus { border-color: var(--focus); outline: none; }
 .dot.on::before { background: var(--ink); }
 .viewer-dots .dot::before { background: rgb(255 255 255 / 0.4); }
 .viewer-dots .dot.on::before { background: #fff; }
+
+/* Coronita del cumpleaños */
+.card-crown { position: absolute; top: 8px; right: 10px; width: 34px; height: auto; transform: rotate(12deg); filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25)); pointer-events: none; }
+.title-crown { width: 30px; height: auto; margin-left: 8px; vertical-align: 6px; transform: rotate(12deg); }

@@ -48,3 +48,11 @@ export function nextEvent(members, myId, now = new Date()) {
   if (days === 1) return `Mañana es ${who}`
   return `Quedan ${days} días para ${who}`
 }
+
+// ¿Hoy es el cumpleaños de esta persona? (29 de febrero cuenta el 28 en años no bisiestos)
+export function isBirthdayToday(member, now = new Date()) {
+  if (!member?.birth_month || !member?.birth_day) return false
+  const y = now.getFullYear()
+  const last = new Date(y, member.birth_month, 0).getDate()
+  return now.getMonth() + 1 === member.birth_month && now.getDate() === Math.min(member.birth_day, last)
+}
