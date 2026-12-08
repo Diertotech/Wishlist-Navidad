@@ -8,6 +8,7 @@ import GiftForm from './GiftForm.vue'
 import ImageViewer from './ImageViewer.vue'
 import BirthdayCrown from './BirthdayCrown.vue'
 import BirthdayBalloons from './BirthdayBalloons.vue'
+import ChristmasFall from './ChristmasFall.vue'
 import { nextEvent, isBirthdaySoon, isBirthdayToday } from '../lib/nextEvent.js'
 import { consumeOverlayPop } from '../lib/overlayBack.js'
 import { APP_NAME, CHRISTMAS_COUNTDOWN } from '../config/family.js'
@@ -97,12 +98,18 @@ watch(() => members.value.length, () => {
     balloons.value = true
   }
 }, { immediate: true })
-// Vista previa: abrir la app con ?globos muestra la animación solo en ese teléfono
-if (new URLSearchParams(location.search).has('globos')) {
+// Navidad: arbolitos y regalos que caen el 25 de diciembre al abrir la app
+const xmasNow = new Date()
+const xmas = ref(xmasNow.getMonth() === 11 && xmasNow.getDate() === 25)
+
+// Vistas previas: ?globos o ?navidad muestran la animación solo en ese teléfono
+const preview = new URLSearchParams(location.search)
+if (preview.has('globos')) {
   balloonsShownOnOpen = true
   balloons.value = true
-  history.replaceState(history.state, '', location.pathname)
 }
+if (preview.has('navidad')) xmas.value = true
+if (preview.has('globos') || preview.has('navidad')) history.replaceState(history.state, '', location.pathname)
 watch(selectedId, (id) => {
   const m = members.value.find((x) => x.id === id)
   if (m && isBirthdayToday(m)) { balloons.value = false; nextTick(() => { balloons.value = true }) }
@@ -348,6 +355,7 @@ onBeforeUnmount(() => {
     <ImageViewer v-if="viewer" :photos="viewer.photos" :index="viewer.index" :title="viewer.title" @close="closeViewer" />
 
     <BirthdayBalloons v-if="balloons" @done="balloons = false" />
+    <ChristmasFall v-if="xmas" @done="xmas = false" />
 
     <p v-if="notice" class="toast" role="status" aria-live="polite">{{ notice }}</p>
   </div>
