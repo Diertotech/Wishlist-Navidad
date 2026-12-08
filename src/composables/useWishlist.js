@@ -16,6 +16,8 @@ let photoTimer = null
 const BASE_FIELDS = 'id, member_id, title, url, image_url, photo_path, note, created_at, updated_at'
 // Hasta 3 fotos por regalo (columna photo_paths). Si aún no se corrió el SQL en Supabase, se usa 1 foto.
 const multiPhotos = ref(true)
+const birthdays = ref(true)
+const memberFields = () => 'id, display_name, avatar_path, sort_order' + (birthdays.value ? ', birth_month, birth_day' : '')
 const giftFields = () => (multiPhotos.value ? BASE_FIELDS + ', photo_paths' : BASE_FIELDS)
 
 export function photosOf(g) {
@@ -75,9 +77,13 @@ async function loadAvatars() {
 
 async function doLoad() {
   let [m, g] = await Promise.all([
-    supabase.from('members').select('id, display_name, avatar_path, sort_order').order('sort_order'),
+    supabase.from('members').select(memberFields()).order('sort_order'),
     supabase.from('gifts').select(giftFields()).order('created_at'),
   ])
+  if (m.error && birthdays.value && /birth_/.test(m.error.message || '')) {
+    birthdays.value = false // aún no se corrió el SQL de cumpleaños
+    m = await supabase.from('members').select(memberFields()).order('sort_order')
+  }
   if (g.error && multiPhotos.value && /photo_paths/.test(g.error.message || '')) {
     multiPhotos.value = false
     g = await supabase.from('gifts').select(giftFields()).order('created_at')

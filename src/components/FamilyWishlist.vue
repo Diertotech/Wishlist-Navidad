@@ -6,6 +6,7 @@ import MemberAvatar from './MemberAvatar.vue'
 import GiftCard from './GiftCard.vue'
 import GiftForm from './GiftForm.vue'
 import ImageViewer from './ImageViewer.vue'
+import { nextEvent } from '../lib/nextEvent.js'
 import { consumeOverlayPop } from '../lib/overlayBack.js'
 import { APP_NAME, CHRISTMAS_COUNTDOWN } from '../config/family.js'
 
@@ -85,15 +86,8 @@ const orderedMembers = computed(() => {
   return list
 })
 
-const christmasLine = computed(() => {
-  if (!CHRISTMAS_COUNTDOWN) return ''
-  const now = new Date()
-  if (now.getMonth() !== 11) return ''
-  const days = Math.ceil((new Date(now.getFullYear(), 11, 25) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000)
-  if (days < 0) return ''
-  if (days === 0) return '¡Feliz Navidad!'
-  return days === 1 ? 'Mañana es Navidad' : `Faltan ${days} días para Navidad`
-})
+// Próxima fecha especial: Navidad o el cumpleaños más cercano
+const christmasLine = computed(() => (CHRISTMAS_COUNTDOWN ? nextEvent(members.value, memberId.value) : ''))
 
 function flash(msg) {
   notice.value = msg
