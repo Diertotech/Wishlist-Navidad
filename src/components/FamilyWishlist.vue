@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useAuth } from '../composables/useAuth.js'
 import { useWishlist, photosOf } from '../composables/useWishlist.js'
 import MemberAvatar from './MemberAvatar.vue'
@@ -7,7 +7,8 @@ import GiftCard from './GiftCard.vue'
 import GiftForm from './GiftForm.vue'
 import ImageViewer from './ImageViewer.vue'
 import BirthdayCrown from './BirthdayCrown.vue'
-import { nextEvent, isBirthdaySoon } from '../lib/nextEvent.js'
+import BirthdayBalloons from './BirthdayBalloons.vue'
+import { nextEvent, isBirthdaySoon, isBirthdayToday } from '../lib/nextEvent.js'
 import { consumeOverlayPop } from '../lib/overlayBack.js'
 import { APP_NAME, CHRISTMAS_COUNTDOWN } from '../config/family.js'
 
@@ -85,6 +86,20 @@ const orderedMembers = computed(() => {
   const list = [...members.value]
   list.sort((a, b) => (b.id === memberId.value) - (a.id === memberId.value) || a.sort_order - b.sort_order)
   return list
+})
+
+// Globos el día del cumpleaños de cualquiera: al abrir la app y al entrar a la lista del cumpleañero
+const balloons = ref(false)
+let balloonsShownOnOpen = false
+watch(() => members.value.length, () => {
+  if (!balloonsShownOnOpen && members.value.some((m) => isBirthdayToday(m))) {
+    balloonsShownOnOpen = true
+    balloons.value = true
+  }
+}, { immediate: true })
+watch(selectedId, (id) => {
+  const m = members.value.find((x) => x.id === id)
+  if (m && isBirthdayToday(m)) { balloons.value = false; nextTick(() => { balloons.value = true }) }
 })
 
 // Próxima fecha especial: Navidad o el cumpleaños más cercano
@@ -325,6 +340,8 @@ onBeforeUnmount(() => {
     </template>
 
     <ImageViewer v-if="viewer" :photos="viewer.photos" :index="viewer.index" :title="viewer.title" @close="closeViewer" />
+
+    <BirthdayBalloons v-if="balloons" @done="balloons = false" />
 
     <p v-if="notice" class="toast" role="status" aria-live="polite">{{ notice }}</p>
   </div>
