@@ -18,8 +18,8 @@ const items = Array.from({ length: 20 }, (_, i) => {
     ribbon,
     left: 2 + rand() * 88,
     size: (tree ? 44 : 34) + rand() * 26,
-    delay: rand() * 2,
-    duration: 4.4 + rand() * 2.2,
+    delay: rand() * 0.5,
+    duration: 4.2 + rand() * 0.8,
     sway: (rand() * 2 - 1) * 36,
     spin: (rand() * 2 - 1) * (tree ? 25 : 200),
   }
@@ -45,9 +45,10 @@ onBeforeUnmount(() => clearTimeout(timer))
         animationDelay: it.delay + 's',
         animationDuration: it.duration + 's',
         '--sway': it.sway + 'px',
-        '--spin': it.spin + 'deg',
+        '--tilt': (it.tree ? 10 : 25) + 'deg',
       }"
     >
+      <div class="sway">
       <svg v-if="it.tree" viewBox="0 0 60 76" :width="it.size" :height="it.size * 1.27">
         <polygon points="30,2 33,9 41,9 35,14 37,21 30,17 23,21 25,14 19,9 27,9" fill="#f5c518" />
         <polygon points="30,12 48,36 12,36" fill="#2f8f4e" />
@@ -66,23 +67,29 @@ onBeforeUnmount(() => clearTimeout(timer))
         <rect x="3" y="18" width="54" height="5" :fill="it.ribbon" opacity="0.0" />
         <path d="M30 14 C22 2 10 4 14 12 C16 16 24 15 30 14 Z M30 14 C38 2 50 4 46 12 C44 16 36 15 30 14 Z" :fill="it.ribbon" />
       </svg>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
 .xmas { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
+/* Movimiento vertical continuo, a velocidad pareja (sin frenadas) */
 .faller {
   position: absolute; top: 0;
   transform: translate3d(0, -25vh, 0);
-  animation-name: fall; animation-timing-function: cubic-bezier(.35,.1,.6,1); animation-fill-mode: forwards;
+  animation: travel linear forwards;
   will-change: transform;
 }
-@keyframes fall {
-  0%   { transform: translate3d(0, -25vh, 0) rotate(0deg); }
-  35%  { transform: translate3d(var(--sway), 30vh, 0) rotate(calc(var(--spin) * 0.35)); }
-  70%  { transform: translate3d(calc(var(--sway) * -0.6), 75vh, 0) rotate(calc(var(--spin) * 0.7)); }
-  100% { transform: translate3d(calc(var(--sway) * 0.4), 125vh, 0) rotate(var(--spin)); }
+@keyframes travel {
+  from { transform: translate3d(0, -25vh, 0); }
+  to   { transform: translate3d(0, 130vh, 0); }
+}
+/* Vaivén de lado a lado, independiente de la caída */
+.sway { animation: sway 1.6s ease-in-out infinite alternate; }
+@keyframes sway {
+  from { transform: translateX(calc(var(--sway) * -0.5)) rotate(calc(var(--tilt, 0deg) * -1)); }
+  to   { transform: translateX(calc(var(--sway) * 0.5)) rotate(var(--tilt, 0deg)); }
 }
 @media (prefers-reduced-motion: reduce) { .xmas { display: none; } }
 </style>

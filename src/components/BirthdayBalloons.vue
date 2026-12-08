@@ -16,8 +16,8 @@ const balloons = Array.from({ length: 18 }, (_, i) => {
     color: COLORS[i % COLORS.length],
     left: 2 + rand() * 90, // % del ancho
     size,
-    delay: rand() * 1.6,
-    duration: 4.6 + rand() * 2.4,
+    delay: rand() * 0.5,
+    duration: 4.2 + rand() * 0.8,
     sway: (rand() * 2 - 1) * 40, // px a los lados
     tilt: (rand() * 2 - 1) * 12,
   }
@@ -46,30 +46,36 @@ onBeforeUnmount(() => clearTimeout(timer))
         '--tilt': b.tilt + 'deg',
       }"
     >
+      <div class="sway">
       <svg viewBox="0 0 60 120" :width="b.size" :height="b.size * 2">
         <path d="M30 70 C30 82 24 90 30 100 C36 110 26 116 30 120" fill="none" stroke="#9aa0a6" stroke-width="1.4" />
         <ellipse cx="30" cy="34" rx="26" ry="32" :fill="b.color" />
         <path d="M26 64 L34 64 L30 71 Z" :fill="b.color" />
         <ellipse cx="20" cy="22" rx="6" ry="10" fill="#fff" opacity="0.35" transform="rotate(-20 20 22)" />
       </svg>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
 .balloons { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
+/* Movimiento vertical continuo, a velocidad pareja (sin frenadas) */
 .balloon {
   position: absolute; bottom: 0;
   transform: translate3d(0, 30vh, 0);
-  animation-name: rise; animation-timing-function: cubic-bezier(.25,.6,.45,1); animation-fill-mode: forwards;
+  animation: travel linear forwards;
   will-change: transform;
 }
-@keyframes rise {
-  0%   { transform: translate3d(0, 30vh, 0) rotate(0deg); }
-  30%  { transform: translate3d(var(--sway), -25vh, 0) rotate(var(--tilt)); }
-  65%  { transform: translate3d(calc(var(--sway) * -0.6), -70vh, 0) rotate(calc(var(--tilt) * -1)); }
-  100% { transform: translate3d(calc(var(--sway) * 0.4), -125vh, 0) rotate(0deg); }
+@keyframes travel {
+  from { transform: translate3d(0, 30vh, 0); }
+  to   { transform: translate3d(0, -130vh, 0); }
 }
-
+/* Vaivén de lado a lado, independiente de la caída */
+.sway { animation: sway 1.6s ease-in-out infinite alternate; }
+@keyframes sway {
+  from { transform: translateX(calc(var(--sway) * -0.5)) rotate(calc(var(--tilt, 0deg) * -1)); }
+  to   { transform: translateX(calc(var(--sway) * 0.5)) rotate(var(--tilt, 0deg)); }
+}
 @media (prefers-reduced-motion: reduce) { .balloons { display: none; } }
 </style>
