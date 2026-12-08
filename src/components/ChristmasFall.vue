@@ -17,7 +17,7 @@ const items = Array.from({ length: 16 }, (_, i) => {
     box,
     ribbon,
     left: 2 + rand() * 88,
-    size: (tree ? 44 : 34) + rand() * 26,
+    size: (tree ? 56 : 44) + rand() * 30, // un poco más grandes
     delay: i * 0.28 + rand() * 0.22, // van saliendo de a poco, con un toque de azar
     duration: 4.2 + rand() * 0.8,
     sway: (rand() * 2 - 1) * 36,
