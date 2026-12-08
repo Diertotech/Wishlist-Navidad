@@ -97,6 +97,12 @@ watch(() => members.value.length, () => {
     balloons.value = true
   }
 }, { immediate: true })
+// Vista previa: abrir la app con ?globos muestra la animación solo en ese teléfono
+if (new URLSearchParams(location.search).has('globos')) {
+  balloonsShownOnOpen = true
+  balloons.value = true
+  history.replaceState(history.state, '', location.pathname)
+}
 watch(selectedId, (id) => {
   const m = members.value.find((x) => x.id === id)
   if (m && isBirthdayToday(m)) { balloons.value = false; nextTick(() => { balloons.value = true }) }
