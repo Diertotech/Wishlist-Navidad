@@ -8,8 +8,8 @@ const GIFT_COLORS = [['#e63946', '#f1c40f'], ['#2a9d8f', '#f4f1de'], ['#457b9d',
 let seed = Date.now() % 2147483647
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 
-const items = Array.from({ length: 20 }, (_, i) => {
-  const tree = i % 2 === 0
+const items = Array.from({ length: 16 }, (_, i) => {
+  const tree = rand() < 0.5
   const [box, ribbon] = GIFT_COLORS[i % GIFT_COLORS.length]
   return {
     id: i,
@@ -18,7 +18,7 @@ const items = Array.from({ length: 20 }, (_, i) => {
     ribbon,
     left: 2 + rand() * 88,
     size: (tree ? 44 : 34) + rand() * 26,
-    delay: rand() * 0.5,
+    delay: i * 0.28 + rand() * 0.22, // van saliendo de a poco, con un toque de azar
     duration: 4.2 + rand() * 0.8,
     sway: (rand() * 2 - 1) * 36,
     spin: (rand() * 2 - 1) * (tree ? 25 : 200),
@@ -77,12 +77,12 @@ onBeforeUnmount(() => clearTimeout(timer))
 /* Movimiento vertical continuo, a velocidad pareja (sin frenadas) */
 .faller {
   position: absolute; top: 0;
-  transform: translate3d(0, -25vh, 0);
+  transform: translate3d(0, -14vh, 0);
   animation: travel linear forwards;
   will-change: transform;
 }
 @keyframes travel {
-  from { transform: translate3d(0, -25vh, 0); }
+  from { transform: translate3d(0, -14vh, 0); }
   to   { transform: translate3d(0, 130vh, 0); }
 }
 /* Vaivén de lado a lado, independiente de la caída */

@@ -9,14 +9,14 @@ const COLORS = ['#e63946', '#f4a261', '#e9c46a', '#2a9d8f', '#457b9d', '#9b5de5'
 let seed = Date.now() % 2147483647
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 
-const balloons = Array.from({ length: 18 }, (_, i) => {
+const balloons = Array.from({ length: 16 }, (_, i) => {
   const size = 46 + rand() * 34
   return {
     id: i,
     color: COLORS[i % COLORS.length],
     left: 2 + rand() * 90, // % del ancho
     size,
-    delay: rand() * 0.5,
+    delay: i * 0.28 + rand() * 0.22, // van saliendo de a poco, con un toque de azar
     duration: 4.2 + rand() * 0.8,
     sway: (rand() * 2 - 1) * 40, // px a los lados
     tilt: (rand() * 2 - 1) * 12,
@@ -63,12 +63,12 @@ onBeforeUnmount(() => clearTimeout(timer))
 /* Movimiento vertical continuo, a velocidad pareja (sin frenadas) */
 .balloon {
   position: absolute; bottom: 0;
-  transform: translate3d(0, 30vh, 0);
+  transform: translate3d(0, 22vh, 0);
   animation: travel linear forwards;
   will-change: transform;
 }
 @keyframes travel {
-  from { transform: translate3d(0, 30vh, 0); }
+  from { transform: translate3d(0, 22vh, 0); }
   to   { transform: translate3d(0, -130vh, 0); }
 }
 /* Vaivén de lado a lado, independiente de la caída */
